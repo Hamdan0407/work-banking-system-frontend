@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { AccountBalanceOutlined, Add, ArrowBack, ArrowDownward, ArrowForward, ArrowOutward, BarChartOutlined, ChevronRight, Close, CreditCardOutlined, HelpOutlined as HelpOutline, HomeOutlined, LockOutlined, Logout, Menu, NotificationsNone, ReceiptLongOutlined, Search, SettingsOutlined, ShieldOutlined, Visibility, VisibilityOff, WalletOutlined } from '@mui/icons-material';
 import './style.css';
+import BankingDemo from './BankingDemo.jsx';
 
 const rupees = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n);
 const transactions = [
@@ -122,7 +123,7 @@ function AuthGate() {
     return () => { active = false; };
   }, []);
   if (state.loading) return <div className="p-10 text-sm">Checking session…</div>;
-  if (state.demo) return <App />;
+  if (state.demo) return <BankingDemo />;
   if (state.user) return <AuthenticatedWorkspace user={state.user} onExit={() => manager.signoutRedirect()} />;
   return <div className="min-h-screen bg-[#f6f7f3]"><header className="border-b bg-white px-6 py-5"><Logo/></header><main className="mx-auto max-w-lg px-6 py-20"><p className="table-label">AURUM BANK</p><h1 className="heading-font mt-4 text-4xl font-bold">Banking starts with clarity.</h1><p className="muted mt-4 text-sm leading-7">Sign in to your empty, private workspace or explore a sample banking experience.</p>{state.error && <p role="alert" className="mt-5 text-sm text-[#994a32]">{state.error}</p>}<div className="mt-8 flex flex-wrap gap-3"><Button onClick={() => manager.signinRedirect()}>Sign in or create account <ArrowForward fontSize="small"/></Button><Button variant="outline" onClick={() => setState({ ...state, demo: true })}>Explore demo</Button></div><p className="muted mt-5 text-xs">Local sign-in uses Keycloak. The demo has sample INR data and no account access.</p></main></div>;
 }
