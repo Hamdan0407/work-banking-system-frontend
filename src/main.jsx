@@ -44,7 +44,7 @@ function App() {
   const [showMoney, setShowMoney] = useState(true);
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState('');
-  if (!signedIn) return <SignIn onEnter={()=>setSignedIn(true)} />;
+  if (!signedIn) return <div className="min-h-screen bg-[#f6f7f3] p-8"><Logo/><div className="mx-auto mt-24 max-w-md text-center"><h1 className="heading-font text-2xl font-bold">You left the demo</h1><p className="muted mt-3 text-sm">Your sample session has ended.</p><Button onClick={() => window.location.reload()} className="mt-6">Return to sign in</Button></div></div>;
   const balance = accounts.reduce((sum,a)=>sum+a.balance,0);
   const filtered = transactions.filter(t=>(t.name+' '+t.kind).toLowerCase().includes(query.toLowerCase()));
   const changePage = p => { setPage(p); setMenu(false); setQuery(''); };
@@ -65,7 +65,7 @@ function App() {
 function AccountList({showMoney}) { return <div className="space-y-3">{accounts.map((a,i)=><div key={a.last} className="flex items-center gap-4 rounded-xl border border-[#e7ece5] p-4"><span className={'flex h-11 w-11 items-center justify-center rounded-lg '+(i?'bg-[#edf2e8] text-[#4e7756]':'bg-[#e6f1e9] text-[#1f6b43]')}><WalletOutlined fontSize="small"/></span><div className="min-w-0 flex-1"><strong className="block text-sm">{a.name}</strong><span className="muted text-xs">{a.type} · Ends in {a.last}</span></div><strong className="money text-right text-sm sm:text-base">{showMoney?rupees(a.balance):'••••••'}</strong></div>)}</div>; }
 function TransactionList({items}) { return <div>{items.length?items.map(t=>{const Icon=t.icon;return <div className="transaction-row flex items-center gap-3 py-4" key={t.name}><span className={'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg '+(t.amount>0?'bg-[#e6f2e8] text-[#28774b]':'bg-[#f0f1eb] text-[#5c7061]')}><Icon fontSize="small"/></span><div className="min-w-0 flex-1"><strong className="block truncate text-sm">{t.name}</strong><span className="muted text-xs">{t.detail}</span></div><span className="muted hide-mobile text-xs">{t.kind}</span><strong className={'money min-w-[105px] text-right text-sm '+(t.amount>0?'text-[#26774a]':'')}>{t.amount>0?'+':'−'}{rupees(Math.abs(t.amount))}</strong></div>}) : <p className="muted py-8 text-center text-sm">No transactions match your search.</p>}</div>; }
 const manager = new UserManager({
-  authority: import.meta.env.VITE_OIDC_ISSUER || 'http://localhost:8080/realms/aurum',
+  authority: import.meta.env.VITE_OIDC_ISSUER || 'http://localhost:18080/realms/aurum',
   client_id: 'aurum-web',
   redirect_uri: window.location.origin + '/',
   post_logout_redirect_uri: window.location.origin + '/',
@@ -82,7 +82,7 @@ function AuthenticatedWorkspace({ user, onExit }) {
     let active = true;
     async function load() {
       try {
-        const api = import.meta.env.VITE_API_URL || 'http://localhost:8081';
+        const api = import.meta.env.VITE_API_URL || 'http://localhost:18081';
         const statusResponse = await fetch(api + '/api/v1/system');
         if (!statusResponse.ok) throw new Error('The API is unavailable.');
         const status = await statusResponse.json();
@@ -97,7 +97,7 @@ function AuthenticatedWorkspace({ user, onExit }) {
   }, [user]);
   async function create() {
     try {
-      const response = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:8081') + '/api/v1/me', { method: 'POST', headers: { Authorization: 'Bearer ' + user.access_token } });
+      const response = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:18081') + '/api/v1/me', { method: 'POST', headers: { Authorization: 'Bearer ' + user.access_token } });
       if (!response.ok) throw new Error('Could not create your workspace.');
       setProfile(await response.json());
     } catch (e) { setError(e.message); }
