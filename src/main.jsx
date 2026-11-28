@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { AccountBalanceOutlined, Add, ArrowBack, ArrowDownward, ArrowForward, ArrowOutward, BarChartOutlined, ChevronRight, Close, CreditCardOutlined, HelpOutlined as HelpOutline, HomeOutlined, LockOutlined, Logout, Menu, NotificationsNone, ReceiptLongOutlined, Search, SettingsOutlined, ShieldOutlined, Visibility, VisibilityOff, WalletOutlined } from '@mui/icons-material';
 import './style.css';
 
@@ -37,7 +38,7 @@ function SignIn({ onEnter }) {
 }
 
 function App() {
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState(true);
   const [page, setPage] = useState('Home');
   const [menu, setMenu] = useState(false);
   const [showMoney, setShowMoney] = useState(true);
@@ -63,4 +64,67 @@ function App() {
 }
 function AccountList({showMoney}) { return <div className="space-y-3">{accounts.map((a,i)=><div key={a.last} className="flex items-center gap-4 rounded-xl border border-[#e7ece5] p-4"><span className={'flex h-11 w-11 items-center justify-center rounded-lg '+(i?'bg-[#edf2e8] text-[#4e7756]':'bg-[#e6f1e9] text-[#1f6b43]')}><WalletOutlined fontSize="small"/></span><div className="min-w-0 flex-1"><strong className="block text-sm">{a.name}</strong><span className="muted text-xs">{a.type} · Ends in {a.last}</span></div><strong className="money text-right text-sm sm:text-base">{showMoney?rupees(a.balance):'••••••'}</strong></div>)}</div>; }
 function TransactionList({items}) { return <div>{items.length?items.map(t=>{const Icon=t.icon;return <div className="transaction-row flex items-center gap-3 py-4" key={t.name}><span className={'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg '+(t.amount>0?'bg-[#e6f2e8] text-[#28774b]':'bg-[#f0f1eb] text-[#5c7061]')}><Icon fontSize="small"/></span><div className="min-w-0 flex-1"><strong className="block truncate text-sm">{t.name}</strong><span className="muted text-xs">{t.detail}</span></div><span className="muted hide-mobile text-xs">{t.kind}</span><strong className={'money min-w-[105px] text-right text-sm '+(t.amount>0?'text-[#26774a]':'')}>{t.amount>0?'+':'−'}{rupees(Math.abs(t.amount))}</strong></div>}) : <p className="muted py-8 text-center text-sm">No transactions match your search.</p>}</div>; }
-createRoot(document.getElementById('root')).render(<App />);
+const manager = new UserManager({
+  authority: import.meta.env.VITE_OIDC_ISSUER || 'http://localhost:8080/realms/aurum',
+  client_id: 'aurum-web',
+  redirect_uri: window.location.origin + '/',
+  post_logout_redirect_uri: window.location.origin + '/',
+  response_type: 'code',
+  scope: 'openid profile email',
+  userStore: new WebStorageStateStore({ store: window.sessionStorage }),
+});
+
+function AuthenticatedWorkspace({ user, onExit }) {
+  const [profile, setProfile] = useState(null);
+  const [error, setError] = useState('');
+  const [mode, setMode] = useState('');
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const api = import.meta.env.VITE_API_URL || 'http://localhost:8081';
+        const statusResponse = await fetch(api + '/api/v1/system');
+        if (!statusResponse.ok) throw new Error('The API is unavailable.');
+        const status = await statusResponse.json();
+        const response = await fetch(api + '/api/v1/me', { headers: { Authorization: 'Bearer ' + user.access_token } });
+        if (response.status === 404) { if (active) setMode(status.mode); return; }
+        if (!response.ok) throw new Error('Your session could not be verified.');
+        if (active) { setMode(status.mode); setProfile(await response.json()); }
+      } catch (e) { if (active) setError(e.message); }
+    }
+    load();
+    return () => { active = false; };
+  }, [user]);
+  async function create() {
+    try {
+      const response = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:8081') + '/api/v1/me', { method: 'POST', headers: { Authorization: 'Bearer ' + user.access_token } });
+      if (!response.ok) throw new Error('Could not create your workspace.');
+      setProfile(await response.json());
+    } catch (e) { setError(e.message); }
+  }
+  return <div className="min-h-screen bg-[#f6f7f3]"><header className="flex items-center justify-between border-b bg-white px-6 py-5"><Logo/><button onClick={onExit} className="text-sm font-semibold text-[#17603e]">Sign out</button></header><main className="mx-auto max-w-3xl px-6 py-16"><span className="demo-tag rounded-full px-3 py-2 text-xs font-bold">{mode ? mode.toUpperCase() : 'CONNECTING'} MODE</span><h1 className="heading-font mt-8 text-3xl font-bold">Welcome, {profile?.displayName || user.profile.name || 'customer'}.</h1><p className="muted mt-3 text-sm">Your secure workspace is ready for the next phase of AURUM.</p>{error && <p role="alert" className="mt-6 rounded-lg bg-[#fff1eb] p-4 text-sm text-[#994a32]">{error}</p>}{!profile && !error && mode && <section className="surface mt-8 p-7"><h2 className="heading-font text-lg font-bold">Create your workspace</h2><p className="muted mt-2 text-sm">This creates an empty workspace for your account in {mode} mode. No bank data is connected.</p><Button onClick={create} className="mt-5">Create workspace</Button></section>}{profile && <section className="surface mt-8 p-7"><h2 className="heading-font text-lg font-bold">Your workspace</h2><p className="muted mt-2 text-sm">No financial accounts or transactions have been added yet.</p><p className="muted mt-5 text-xs">Workspace ID: {profile.workspaceId}</p></section>}</main></div>;
+}
+
+function AuthGate() {
+  const [state, setState] = useState({ loading: true, user: null, demo: false, error: '' });
+  useEffect(() => {
+    let active = true;
+    async function restore() {
+      try {
+        const user = window.location.search.includes('code=') && window.location.search.includes('state=')
+          ? await manager.signinRedirectCallback()
+          : await manager.getUser();
+        if (window.location.search) window.history.replaceState({}, '', '/');
+        if (active) setState({ loading: false, user: user?.expired ? null : user, demo: false, error: '' });
+      } catch (e) { if (active) setState({ loading: false, user: null, demo: false, error: e.message }); }
+    }
+    restore();
+    return () => { active = false; };
+  }, []);
+  if (state.loading) return <div className="p-10 text-sm">Checking session…</div>;
+  if (state.demo) return <App />;
+  if (state.user) return <AuthenticatedWorkspace user={state.user} onExit={() => manager.signoutRedirect()} />;
+  return <div className="min-h-screen bg-[#f6f7f3]"><header className="border-b bg-white px-6 py-5"><Logo/></header><main className="mx-auto max-w-lg px-6 py-20"><p className="table-label">AURUM BANK</p><h1 className="heading-font mt-4 text-4xl font-bold">Banking starts with clarity.</h1><p className="muted mt-4 text-sm leading-7">Sign in to your empty, private workspace or explore a sample banking experience.</p>{state.error && <p role="alert" className="mt-5 text-sm text-[#994a32]">{state.error}</p>}<div className="mt-8 flex flex-wrap gap-3"><Button onClick={() => manager.signinRedirect()}>Sign in or create account <ArrowForward fontSize="small"/></Button><Button variant="outline" onClick={() => setState({ ...state, demo: true })}>Explore demo</Button></div><p className="muted mt-5 text-xs">Local sign-in uses Keycloak. The demo has sample INR data and no account access.</p></main></div>;
+}
+
+createRoot(document.getElementById('root')).render(<AuthGate />);
